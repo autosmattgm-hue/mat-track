@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Way Back</title>
+<meta name="theme-color" content="#0f1a17">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1a17;color:#eef6f2;font:16px/1.4 system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:480px;margin:auto;padding:16px}
+h1{font-size:20px;margin:0 0 8px}
+#status{background:#1a2b26;border-radius:10px;padding:10px 12px;margin-bottom:12px;min-height:44px}
+.row{display:flex;gap:8px;margin-bottom:8px}
+button{flex:1;border:0;border-radius:12px;padding:14px 8px;font:600 16px system-ui,sans-serif;background:#263d36;color:#eef6f2}
+button.main{background:#4ade80;color:#06251a;font-size:19px;padding:18px}
+button.on{outline:3px solid #4ade80}
+button:disabled{opacity:.4}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0;text-align:center}
+.stats div{background:#1a2b26;border-radius:10px;padding:8px}
+.stats b{display:block;font-size:20px}
+.stats span{font-size:12px;color:#9bb5ab}
+#guide{text-align:center;display:none}
+#arrow{width:170px;height:170px;transition:transform .2s}
+#togo{font-size:30px;font-weight:700}
+canvas{width:100%;height:300px;background:#13221e;border-radius:12px;display:block;margin-bottom:8px}
+small{color:#9bb5ab;display:block;margin-top:12px}
+.light{background:#f4f8f6;color:#0c1f18}
+.light #status,.light .stats div,.light .card{background:#fff}.light button{background:#dde9e3;color:#0c1f18}.light button.main{background:#4ade80}
+.light small,.light .stats span,.light .meta{color:#48625a}.light input,.light select{background:#fff;color:#0c1f18}
+[hidden]{display:none!important}
+nav{display:flex;gap:6px;margin-bottom:12px}nav button{padding:10px 4px;font-size:14px}
+.card{background:#1a2b26;border-radius:12px;padding:12px;margin-bottom:10px}.card b{overflow-wrap:anywhere}.card .row{margin:8px 0 0;flex-wrap:wrap}.card button{padding:10px 6px;font-size:14px}
+.meta{font-size:13px;color:#9bb5ab}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+input,select{font:16px system-ui;padding:8px;border-radius:8px;border:1px solid #557;background:#13221e;color:inherit}
+input[type=number]{width:90px}input[type=checkbox]{width:24px;height:24px}
+.mapbox{position:relative}.mapbox .zoom{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px}
+.zoom button{flex:none;width:44px;height:44px;padding:0;font-size:20px}
+#credit{position:absolute;right:6px;bottom:14px;font-size:11px;background:#fff;color:#000;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>Way Back</h1>
+<nav>
+<button data-tab="track">Track</button><button data-tab="places">Places</button><button data-tab="trips">Trips</button><button data-tab="settings">Settings</button>
+</nav>
+<div id="status" role="status">Tap Start before you set off.</div>
+<div id="track">
+<div class="row"><button id="walk">🚶 Walking</button><button id="drive">🚗 Driving</button></div>
+<div class="row"><button id="start" class="main">Start recording</button></div>
+<div class="row"><button id="back" class="main">Take me back</button></div>
+<section id="guide">
+  <svg id="arrow" viewBox="0 0 100 100" aria-label="Direction arrow"><path d="M50 4 86 92 50 72 14 92Z" fill="#4ade80"/></svg>
+  <div id="togo"></div>
+  <div id="hint"></div>
+</section>
+<div class="stats">
+  <div><b id="dist">0 m</b><span>distance</span></div>
+  <div><b id="steps">0</b><span>steps (estimate)</span></div>
+  <div><b id="time">0:00</b><span>recording time</span></div>
+  <div><b id="speed">–</b><span>speed now</span></div>
+  <div><b id="avg">–</b><span>average speed</span></div>
+  <div><b id="accu">–</b><span>GPS accuracy</span></div>
+</div>
+<div class="mapbox"><canvas id="map" aria-label="Your recorded route. Up is north."></canvas><div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Show whole route">⤢</button></div>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap contributors</a></div>
+<small>Up is north. <span style="color:#fbbf24">●</span> start &nbsp;<span style="color:#60a5fa">●</span> you &nbsp;Dashed lines are gaps where nothing was recorded.</small>
+<div class="row" style="margin-top:12px"><button id="share">Share my location</button><button id="clear">Delete route</button></div>
+<div class="row"><button id="newtrip">Save trip and start new</button></div>
+<small><b>Keep this app open with the screen on.</b> Phones stop web apps from tracking when locked or when you switch apps. Bring a charger. GPS can be wrong, especially indoors, between tall buildings or in forest.<br><br>
+<b>Driving:</b> mount the phone or let a passenger use it. The route back retraces your path and ignores one-way streets and road rules.</small>
+</div>
+<div id="places" hidden>
+  <div class="row"><button class="main" id="mark">📍 Save this spot</button></div>
+  <small>Save your car, hotel or home. "Go" points in a straight line, so follow safe paths and roads.</small><br>
+  <div id="placeList"></div>
+</div>
+<div id="trips" hidden>
+  <div class="row"><button id="import">Import a GPX file</button></div>
+  <input type="file" id="file" accept=".gpx" hidden>
+  <div id="tripList"></div>
+</div>
+<div id="settings" hidden>
+  <label>Units<select id="units"><option value="metric">Kilometres</option><option value="imperial">Miles</option></select></label>
+  <label>Step length (cm)<input type="number" id="stride" min="30" max="150"></label>
+  <label>Light theme (bright sun)<input type="checkbox" id="light"></label>
+  <label>Street map (uses internet)<input type="checkbox" id="streets"></label>
+  <label>Spoken directions<input type="checkbox" id="voice"></label>
+  <label>Vibrate when off route (Android)<input type="checkbox" id="buzz"></label>
+  <div class="row"><button id="backup">Back up everything</button><button id="restore">Restore a backup</button></div>
+  <input type="file" id="backupFile" accept=".json" hidden>
+  <small>With the street map on, OpenStreetMap's server receives requests for the map squares around you. Streets may not show offline; your route always does.</small>
+  <small>Your routes and places stay on this phone. Clearing browser data erases them, so export important trips.</small>
+</div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'wayback-v1';
+let S = { mode: 'walk', pts: [], dist: 0, walked: 0, ms: 0, places: [], trips: [], units: 'metric', stride: 75, light: false, voice: false, buzz: true, streets: true };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY))); } catch (e) {}
+let recording = false, returning = false, watch = null, here = null, idx = 0;
+let target = null, speed = null, spoken = 0, buzzed = 0, compass = null, course = null, lastFix = 0, gapNext = S.pts.length > 0, lock = null, tick = 0;
+
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { say('Could not save: phone storage is full or blocked.'); } };
+const say = t => $('status').textContent = t;
+const rad = d => d * Math.PI / 180;
+function metres(a, b) {
+  const x = rad(b.lon - a.lon) * Math.cos(rad((a.lat + b.lat) / 2)), y = rad(b.lat - a.lat);
+  return Math.hypot(x, y) * 6371000;
+}
+function bearing(a, b) {
+  const x = rad(b.lon - a.lon) * Math.cos(rad((a.lat + b.lat) / 2)), y = rad(b.lat - a.lat);
+  return (Math.atan2(x, y) * 180 / Math.PI + 360) % 360;
+}
+const fmt = m => S.units === 'imperial' ? (m < 160 ? Math.round(m * 3.281) + ' ft' : (m / 1609.344).toFixed(2) + ' mi') : (m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(2) + ' km');
+const fmtSpeed = v => v == null ? '–' : S.units === 'imperial' ? (v * 2.237).toFixed(1) + ' mph' : (v * 3.6).toFixed(1) + ' km/h';
+function alertUser(text, off) {
+  const now = Date.now();
+  if (off && S.buzz && navigator.vibrate && now - buzzed > 20000) { navigator.vibrate([300, 150, 300]); buzzed = now; }
+  if (S.voice && window.speechSynthesis && now - spoken > 25000) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text)); spoken = now; }
+}
+function turn(to, facing) {
+  if (facing == null) return 'Head ' + compassName(to);
+  const d = (to - facing + 540) % 360 - 180;
+  return Math.abs(d) < 30 ? 'Go straight' : Math.abs(d) > 150 ? 'Turn around' : d > 0 ? 'Turn right' : 'Turn left';
+}
+const compassName = d => ['north','north-east','east','south-east','south','south-west','west','north-west'][Math.round(d / 45) % 8];
+
+let hereAt = 0;
+function locate(ok) {
+  if (!navigator.geolocation) return say('This browser has no GPS support.');
+  if (watch != null && here && Date.now() - hereAt < 10000) return ok({ coords: { latitude: here.lat, longitude: here.lon, accuracy: here.acc } });
+  say('Getting your location…');
+  navigator.geolocation.getCurrentPosition(ok, onError, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+}
+function onFix(p) {
+  hereAt = Date.now();
+  const c = p.coords, now = Date.now(), drive = S.mode === 'drive';
+  here = { lat: c.latitude, lon: c.longitude, acc: c.accuracy };
+  course = (c.speed > (drive ? 2 : 0.7) && c.heading != null && !isNaN(c.heading)) ? c.heading : null;
+  speed = c.speed != null && c.speed >= 0 ? c.speed : null;
+  const weak = c.accuracy > (drive ? 60 : 35);
+  if (recording && !weak) {
+    const last = S.pts[S.pts.length - 1];
+    const d = last ? metres(last, here) : 0;
+    if (!last || d >= Math.max(drive ? 15 : 6, c.accuracy * 0.6)) {
+      const gap = !!last && (gapNext || now - lastFix > 60000) && d > 50;
+      S.pts.push({ lat: here.lat, lon: here.lon, m: drive ? 1 : 0, g: gap ? 1 : 0 });
+      S.dist += d;
+      if (!drive && !gap) S.walked += d;
+      gapNext = false;
+      save();
+    }
+    lastFix = now;
+  }
+  say(weak ? `Weak GPS (±${Math.round(c.accuracy)} m). Move into the open.` :
+      `${returning ? 'Guiding you back' : 'Recording'} · GPS accuracy ±${Math.round(c.accuracy)} m`);
+  render();
+}
+function onError(e) {
+  say(e.code === 1 ? 'Location is blocked. Allow location for this site in your phone settings, then try again.' : 'Searching for GPS signal… Move into the open.');
+  if (e.code === 1) stop();
+}
+
+async function keepAwake() {
+  try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.onrelease = () => lock = null; } } catch (e) {}
+}
+function onOrient(e) {
+  let h = null;
+  if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;
+  else if (e.absolute && e.alpha != null) h = 360 - e.alpha;
+  if (h == null) return;
+  compass = (h + ((screen.orientation && screen.orientation.angle) || 0)) % 360;
+  if (returning) guide();
+}
+async function askCompass() {
+  try {
+    const D = window.DeviceOrientationEvent;
+    if (D && D.requestPermission && await D.requestPermission() !== 'granted') return;
+    addEventListener('deviceorientationabsolute', onOrient);
+    addEventListener('deviceorientation', onOrient);
+  } catch (e) {}
+}
+function listen() {
+  if (!navigator.geolocation) return say('This browser has no GPS support.');
+  keepAwake();
+  if (watch == null) watch = navigator.geolocation.watchPosition(onFix, onError, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+}
+function stop() {
+  if (watch != null) navigator.geolocation.clearWatch(watch);
+  watch = null; recording = returning = false; target = null; speed = null; gapNext = true;
+  if (lock) lock.release();
+  save(); render();
+}
+
+function guide() {
+  if (target) return guidePlace();
+  if (!here || !S.pts.length) { $('togo').textContent = 'Finding you…'; $('hint').textContent = ''; return; }
+  const drive = S.mode === 'drive', start = S.pts[0];
+  // Find our place on the route. Only look toward the start, so loops don't send us forward again.
+  let best = idx, bd = metres(here, S.pts[idx]), along = 0;
+  for (let i = idx - 1; i >= 0; i--) {
+    along += metres(S.pts[i + 1], S.pts[i]);
+    if (along > (drive ? 500 : 120) && bd < 100) break;
+    const d = metres(here, S.pts[i]);
+    if (d < bd) { bd = d; best = i; }
+  }
+  idx = best;
+  let t = idx;
+  while (t > 0 && metres(here, S.pts[t]) < Math.max(drive ? 60 : 15, here.acc)) t--;
+  let togo = metres(here, S.pts[idx]);
+  for (let i = idx; i > 0; i--) togo += metres(S.pts[i], S.pts[i - 1]);
+  if (metres(here, start) < Math.max(drive ? 30 : 15, Math.min(here.acc, 30))) {
+    $('togo').textContent = 'You are back at the start';
+    alertUser('You are back at the start');
+    $('hint').textContent = ''; $('arrow').style.display = 'none'; return;
+  }
+  const to = bearing(here, S.pts[t]);
+  const facing = drive ? course : (compass ?? course);
+  $('arrow').style.display = '';
+  $('arrow').style.transform = `rotate(${facing == null ? to : to - facing}deg)`;
+  $('togo').textContent = fmt(togo) + ' to start';
+  $('hint').textContent = (facing == null ? `Head ${compassName(to)}. Arrow assumes the top of your phone faces north.` : `Follow the arrow (${compassName(to)}).`)
+    + (bd > (drive ? 100 : 40) ? ` You are ${fmt(bd)} off your route.` : '');
+  const off = bd > (drive ? 100 : 40);
+  alertUser(`${turn(to, facing)}. ${fmt(togo)} to the start.${off ? ' You are off your route.' : ''}`, off);
+}
+function guidePlace() {
+  if (!here) { $('togo').textContent = 'Finding you…'; $('hint').textContent = ''; return; }
+  const d = metres(here, target), to = bearing(here, target), facing = S.mode === 'drive' ? course : (compass ?? course);
+  const there = d < Math.max(15, Math.min(here.acc, 30));
+  $('arrow').style.display = there ? 'none' : '';
+  $('arrow').style.transform = `rotate(${facing == null ? to : to - facing}deg)`;
+  $('togo').textContent = there ? `You reached ${target.name}` : `${fmt(d)} to ${target.name}`;
+  $('hint').textContent = there ? '' : `Straight line, ${compassName(to)}.` + (facing == null ? ' Arrow assumes the top of your phone faces north.' : '');
+  alertUser(there ? `You reached ${target.name}` : `${turn(to, facing)}. ${fmt(d)} to ${target.name}.`);
+}
+
+// OpenStreetMap policy: show credit, load only what is on screen, never bulk-download for offline use.
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const tiles = new Map();
+let zoom = 0;
+function tile(z, x, y) {
+  const url = TILE_URL.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+  let img = tiles.get(url);
+  if (!img) {
+    img = new Image();
+    img.onload = () => requestAnimationFrame(draw);
+    img.onerror = () => setTimeout(() => tiles.delete(url), 30000);
+    img.src = url; tiles.set(url, img);
+    if (tiles.size > 120) tiles.delete(tiles.keys().next().value);
+  }
+  return img.complete && img.naturalWidth ? img : null;
+}
+// Position on a world map that is 1 unit wide (Web Mercator).
+const merc = p => [(p.lon + 180) / 360, (1 - Math.asinh(Math.tan(rad(p.lat))) / Math.PI) / 2];
+function draw() {
+  const cv = $('map'), r = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  $('credit').hidden = true;
+  if (!w || document.hidden) return;
+  cv.width = w * r; cv.height = h * r;
+  const g = cv.getContext('2d'); g.scale(r, r);
+  const all = S.pts.slice();
+  if (target) all.push(target);
+  if (here) all.push(here);
+  if (!all.length) return;
+  const P = all.map(merc);
+  let x0 = 1, x1 = 0, y0 = 1, y1 = 0;
+  for (const [x, y] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const lat = all[all.length - 1].lat, earth = 40075016.7 * Math.cos(rad(lat));
+  const min = 150 / earth;
+  let world = Math.min((w - 110) / Math.max(x1 - x0, min), (h - 100) / Math.max(y1 - y0, min)) * 2 ** zoom;
+  world = Math.min(world, 256 * 2 ** 19);
+  // When zoomed in, stay centred on you.
+  const c = zoom > 0 && here ? merc(here) : [(x0 + x1) / 2, (y0 + y1) / 2];
+  const px = p => { const [x, y] = merc(p); return [w / 2 + (x - c[0]) * world, h / 2 + (y - c[1]) * world]; };
+  if (S.streets && navigator.onLine) {
+    const z = Math.max(0, Math.min(19, Math.round(Math.log2(world / 256)))), n = 2 ** z, size = world / n;
+    const left = c[0] * world - w / 2, top = c[1] * world - h / 2;
+    for (let x = Math.floor(left / size); x * size < left + w; x++)
+      for (let y = Math.max(0, Math.floor(top / size)); y < n && y * size < top + h; y++) {
+        const img = tile(z, (x % n + n) % n, y);
+        if (img) { g.drawImage(img, x * size - left, y * size - top, size + 0.5, size + 0.5); $('credit').hidden = false; }
+      }
+  }
+  const line = (width, colour) => {
+    g.lineWidth = width; g.strokeStyle = colour; g.lineCap = 'round';
+    for (let i = 1; i < S.pts.length; i++) {
+      g.setLineDash(S.pts[i].g ? [3, 9] : []);
+      g.beginPath(); g.moveTo(...px(S.pts[i - 1])); g.lineTo(...px(S.pts[i])); g.stroke();
+    }
+  };
+  line(8, '#06251a'); line(4, '#4ade80');
+  g.setLineDash([]);
+  const dot = (p, colour) => { g.fillStyle = colour; g.strokeStyle = '#06251a'; g.lineWidth = 2; g.beginPath(); g.arc(...px(p), 8, 0, 7); g.fill(); g.stroke(); };
+  if (S.pts.length) dot(S.pts[0], '#fbbf24');
+  if (target) dot(target, '#f472b6');
+  if (here) dot(here, '#60a5fa');
+  const bar = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000].filter(m => m / earth * world <= w / 3).pop();
+  if (bar) {
+    g.fillStyle = '#fff'; g.fillRect(8, h - 34, Math.max(bar / earth * world, 50) + 8, 28);
+    g.fillStyle = '#000'; g.fillRect(12, h - 12, bar / earth * world, 3); g.font = '12px system-ui'; g.fillText(fmt(bar), 12, h - 18);
+  }
+}
+$('zin').onclick = () => { zoom = Math.min(6, zoom + 1); draw(); };
+$('zout').onclick = () => { zoom = Math.max(-4, zoom - 1); draw(); };
+$('zfit').onclick = () => { zoom = 0; draw(); };
+addEventListener('online', draw); addEventListener('offline', draw);
+function render() {
+  $('walk').className = S.mode === 'walk' ? 'on' : '';
+  $('drive').className = S.mode === 'drive' ? 'on' : '';
+  $('start').textContent = recording ? 'Stop' : returning ? 'Stop guiding' : S.pts.length ? 'Continue recording' : 'Start recording';
+  $('back').disabled = (returning && !target) || !S.pts.length;
+  $('newtrip').disabled = S.pts.length < 2;
+  document.body.className = S.light ? 'light' : '';
+  $('speed').textContent = fmtSpeed(watch == null ? null : speed);
+  $('avg').textContent = fmtSpeed(S.ms > 10000 ? S.dist / (S.ms / 1000) : null);
+  $('accu').textContent = here && watch != null ? '±' + fmt(here.acc) : '–';
+  $('guide').style.display = returning ? 'block' : 'none';
+  $('dist').textContent = fmt(S.dist);
+  $('steps').textContent = Math.round(S.walked / (S.stride / 100)).toLocaleString();
+  const t = Math.floor(S.ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, sec = String(t % 60).padStart(2, '0');
+  $('time').textContent = h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
+  if (returning) guide();
+  draw();
+}
+
+$('start').onclick = () => {
+  if (recording || returning) { if (window.speechSynthesis) speechSynthesis.cancel(); stop(); say('Stopped. Your route is saved on this phone.'); return; }
+  recording = true; gapNext = S.pts.length > 0; say('Waiting for GPS… Stay in the open.'); listen(); render();
+};
+$('back').onclick = () => {
+  recording = false; returning = true; target = null; spoken = 0;
+  // Begin from the closest point on the route; the latest one wins ties.
+  idx = S.pts.length - 1;
+  if (here) for (let i = idx - 1; i >= 0; i--) if (metres(here, S.pts[i]) < metres(here, S.pts[idx]) - 10) idx = i;
+  askCompass(); listen(); render();
+};
+for (const m of ['walk', 'drive']) $(m).onclick = () => { S.mode = m; save(); render(); };
+$('clear').onclick = () => {
+  if (!confirm('Delete this route? You will not be able to find your way back with it.')) return;
+  stop(); Object.assign(S, { pts: [], dist: 0, walked: 0, ms: 0 }); here = null; save(); render(); say('Route deleted. Tap Start before you set off.');
+};
+$('share').onclick = () => {
+  locate(async p => {
+    const { latitude: a, longitude: o, accuracy } = p.coords;
+    const text = `I am at ${a.toFixed(5)}, ${o.toFixed(5)} (±${Math.round(accuracy)} m) https://maps.google.com/?q=${a.toFixed(5)},${o.toFixed(5)}`;
+    say(text);
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); say('Copied. Paste it into a text message. ' + text); }
+    } catch (e) {}
+  });
+};
+function tab(name) {
+  for (const t of ['track', 'places', 'trips', 'settings']) $(t).hidden = t !== name;
+  document.querySelectorAll('nav button').forEach(b => b.className = b.dataset.tab === name ? 'on' : '');
+  if (name === 'places') showPlaces();
+  if (name === 'trips') showTrips();
+  if (name === 'track') render();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => tab(b.dataset.tab));
+// Text is set with textContent so names from typing or imported files cannot inject code.
+function card(title, meta, actions) {
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text || '' });
+  const c = el('div', 'card'), row = el('div', 'row');
+  c.append(el('b', '', title), el('div', 'meta', meta));
+  for (const [label, fn] of actions) row.append(Object.assign(el('button', '', label), { onclick: fn }));
+  c.append(row); return c;
+}
+const empty = t => Object.assign(document.createElement('p'), { textContent: t });
+function rename(item, again) { const n = prompt('New name', item.name); if (n && n.trim()) { item.name = n.trim().slice(0, 60); save(); again(); } }
+function remove(list, item, again) { if (confirm(`Delete "${item.name}"?`)) { list.splice(list.indexOf(item), 1); save(); again(); } }
+function showPlaces() {
+  $('placeList').replaceChildren(...(S.places.length ? S.places.map(p => card(p.name,
+    `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}` + (here ? ` · ${fmt(metres(here, p))} away` : ''),
+    [['Go', () => { target = p; recording = false; returning = true; spoken = 0; askCompass(); listen(); tab('track'); }],
+     ['Rename', () => rename(p, showPlaces)], ['Delete', () => remove(S.places, p, showPlaces)]])) : [empty('No saved places yet.')]));
+}
+$('mark').onclick = () => {
+  locate(p => {
+    const c = p.coords;
+    if (c.accuracy > 100) return say(`GPS is too weak (±${fmt(c.accuracy)}). Move into the open and try again.`);
+    const name = prompt('Name this place', 'My car');
+    if (!name || !name.trim()) return say('Place not saved.');
+    S.places.unshift({ name: name.trim().slice(0, 60), lat: c.latitude, lon: c.longitude });
+    save(); showPlaces(); say(`Saved "${name.trim()}" (±${fmt(c.accuracy)}).`);
+  });
+};
+const length = pts => pts.reduce((sum, p, i) => i ? sum + metres(pts[i - 1], p) : 0, 0);
+function archive() {
+  if (S.pts.length < 2) return;
+  S.trips.unshift({ name: 'Trip ' + new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), mode: S.mode, pts: S.pts, dist: S.dist, walked: S.walked, ms: S.ms });
+}
+function reset() { Object.assign(S, { pts: [], dist: 0, walked: 0, ms: 0 }); here = null; gapNext = false; }
+$('newtrip').onclick = () => { stop(); archive(); reset(); save(); render(); say('Trip saved. Find it under Trips.'); };
+function exportGpx(t) {
+  const esc = s => s.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]));
+  let body = '';
+  t.pts.forEach((p, i) => { if (p.g && i) body += '</trkseg><trkseg>'; body += `<trkpt lat="${p.lat}" lon="${p.lon}"/>`; });
+  const xml = `<?xml version="1.0"?><gpx version="1.1" creator="Way Back" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${esc(t.name)}</name><trkseg>${body}</trkseg></trk></gpx>`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([xml], { type: 'application/gpx+xml' }));
+  a.download = t.name.replace(/[^\p{L}\p{N} _-]/gu, ' ') + '.gpx'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function showTrips() {
+  $('tripList').replaceChildren(...(S.trips.length ? S.trips.map(t => card(t.name, `${fmt(t.dist)} · ${t.mode === 'drive' ? 'driving' : 'walking'}`,
+    [['Open', () => {
+        stop(); S.trips.splice(S.trips.indexOf(t), 1); archive();
+        Object.assign(S, { pts: t.pts, dist: t.dist, walked: t.walked, ms: t.ms, mode: t.mode }); gapNext = true;
+        save(); tab('track'); say(`Opened "${t.name}". Tap "Take me back" to go to its start.`);
+      }], ['Export', () => exportGpx(t)], ['Rename', () => rename(t, showTrips)], ['Delete', () => remove(S.trips, t, showTrips)]]))
+    : [empty('No saved trips yet. Use "Save trip and start new" on the Track screen.')]));
+}
+$('import').onclick = () => $('file').click();
+$('file').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const xml = new DOMParser().parseFromString(await f.text(), 'application/xml');
+  const pts = [...xml.getElementsByTagName('trkpt')].map(n => ({ lat: parseFloat(n.getAttribute('lat')), lon: parseFloat(n.getAttribute('lon')), m: 0, g: 0 }))
+    .filter(p => Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180);
+  e.target.value = '';
+  if (pts.length < 2) return say('No route found in that file.');
+  S.trips.unshift({ name: f.name.replace(/\.gpx$/i, '').slice(0, 60), mode: 'walk', pts, dist: length(pts), walked: 0, ms: 0 });
+  save(); showTrips(); say('Route imported.');
+};
+const okPoint = p => p && Number.isFinite(p.lat) && Number.isFinite(p.lon) && Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+const num = v => Number.isFinite(v) && v > 0 ? v : 0;
+const text = v => String(v || 'Unnamed').slice(0, 60);
+function download(name, type, body) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([body], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('backup').onclick = () => {
+  const current = S.pts.length > 1 ? [{ name: 'Current route', mode: S.mode, pts: S.pts, dist: S.dist, walked: S.walked, ms: S.ms }] : [];
+  download('way-back-backup.json', 'application/json', JSON.stringify({ app: 'wayback', places: S.places, trips: current.concat(S.trips) }));
+};
+$('restore').onclick = () => $('backupFile').click();
+$('backupFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  e.target.value = '';
+  const before = { places: S.places, trips: S.trips };
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.app !== 'wayback') throw 0;
+    const places = d.places.filter(okPoint).map(p => ({ name: text(p.name), lat: p.lat, lon: p.lon }))
+      .filter(p => !S.places.some(q => q.name === p.name && q.lat === p.lat && q.lon === p.lon));
+    const trips = d.trips.map(t => ({ name: text(t.name), mode: t.mode === 'drive' ? 'drive' : 'walk', dist: num(t.dist), walked: num(t.walked), ms: num(t.ms),
+      pts: t.pts.filter(okPoint).map(p => ({ lat: p.lat, lon: p.lon, m: p.m ? 1 : 0, g: p.g ? 1 : 0 })) }))
+      .filter(t => t.pts.length > 1 && !S.trips.some(q => q.name === t.name && q.pts.length === t.pts.length));
+    S.places = S.places.concat(places); S.trips = S.trips.concat(trips);
+    localStorage.setItem(KEY, JSON.stringify(S));
+    say(`Restored ${places.length} places and ${trips.length} trips.`);
+  } catch (err) { Object.assign(S, before); say('Could not restore: not a Way Back backup, or storage is full.'); }
+};
+for (const k of ['units', 'stride', 'light', 'streets', 'voice', 'buzz']) {
+  const box = $(k).type === 'checkbox';
+  $(k)[box ? 'checked' : 'value'] = S[k];
+  $(k).onchange = () => {
+    S[k] = box ? $(k).checked : k === 'stride' ? Math.min(150, Math.max(30, +$(k).value || 75)) : $(k).value;
+    if (!box) $(k).value = S[k];
+    save(); render();
+  };
+}
+navigator.storage?.persist?.().catch(() => {});
+tab('track');
+setInterval(() => { if (recording) { S.ms += 1000; if (++tick % 10 === 0) save(); render(); } }, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); else if (recording || returning) keepAwake(); });
+addEventListener('resize', draw);
+if (S.pts.length) say('Saved route loaded. Tap "Take me back" or continue recording.');
+render();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
